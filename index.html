@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal de Denúncias Anónimas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Estilos de Acessibilidade e Temas */
+        :root {
+            --bg-color: #f8fafc;
+            --text-color: #1e293b;
+            --card-bg: #ffffff;
+            --chat-primary: #dc2626; 
+        }
+
+        .dark-mode {
+            --bg-color: #0f172a;
+            --text-color: #f1f5f9;
+            --card-bg: #1e293b;
+            --chat-primary: #ef4444;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .glass-card {
+            background-color: var(--card-bg);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        .hidden-section { display: none; }
+        
+        .panic-button {
+            background-color: #ef4444;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        #chat-window {
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+        .chat-bubble-user {
+            background-color: #4b5563;
+            color: white;
+            border-radius: 15px 15px 0 15px;
+        }
+        .chat-bubble-bot {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border-radius: 15px 15px 15px 0;
+            border: 1px solid #fecaca;
+        }
+        .dark-mode .chat-bubble-bot {
+            background-color: #450a0a;
+            color: #fecaca;
+            border: 1px solid #7f1d1d;
+        }
+
+        /* Correção de cores para modo escuro */
+        .dark-mode input::placeholder, 
+        .dark-mode textarea::placeholder {
+            color: #94a3b8;
+        }
+        
+        .dark-mode select option {
+            background-color: #1e293b;
+            color: #f1f5f9;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- BOTÃO DE SAÍDA RÁPIDA -->
+    <button onclick="quickExit()" class="panic-button fixed bottom-6 left-6 z-50 text-white px-6 py-3 rounded-full font-bold shadow-2xl focus:outline-none focus:ring-4 focus:ring-red-300">
+        <i class="fas fa-running mr-2"></i> SAIR RÁPIDO
+    </button>
+
+    <!-- BOTÃO FLUTUANTE DO CHAT DE SOCORRO -->
+    <button id="chat-toggle" onclick="toggleChat()" class="fixed bottom-6 right-6 z-50 bg-red-600 text-white w-14 h-14 rounded-full shadow-2xl flex items-center justify-center hover:bg-red-700 transition">
+        <i class="fas fa-life-ring text-2xl"></i>
+    </button>
+
+    <!-- JANELA DO CHAT DE SOCORRO -->
+    <div id="chat-window" class="fixed bottom-24 right-6 w-80 md:w-96 h-[500px] glass-card rounded-2xl shadow-2xl z-50 flex flex-col hidden opacity-0 scale-95 origin-bottom-right">
+        <div class="p-4 border-b bg-red-600 text-white rounded-t-2xl flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fas fa-heartbeat animate-bounce"></i>
+                <span class="font-bold">Centro de Acolhimento 24h</span>
+            </div>
+            <button onclick="toggleChat()"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 text-sm bg-slate-50 dark:bg-slate-900/50">
+            <div class="chat-bubble-bot p-3 max-w-[90%] font-medium">
+                Está num lugar seguro agora. Eu sou o seu assistente de socorro. Se precisar de ajuda imediata, escreva <strong>"emergência"</strong> ou diga-me o que está a acontecer. Estou aqui para o ouvir e proteger.
+            </div>
+        </div>
+
+        <div class="p-2 border-t flex flex-wrap gap-2 bg-white dark:bg-gray-800">
+            <button onclick="quickChat('Estou em perigo')" class="text-[10px] bg-red-100 text-red-700 px-2 py-1 rounded-full border border-red-200">Estou em perigo</button>
+            <button onclick="quickChat('Preciso de um B.O.')" class="text-[10px] bg-blue-100 text-blue-700 px-2 py-1 rounded-full border border-blue-200">Como fazer B.O.?</button>
+            <button onclick="quickChat('Alguém pode ver o meu telemóvel?')" class="text-[10px] bg-gray-100 text-gray-700 px-2 py-1 rounded-full border border-gray-200">Privacidade</button>
+        </div>
+
+        <form onsubmit="sendMessage(event)" class="p-4 border-t flex space-x-2 bg-white dark:bg-gray-800 rounded-b-2xl">
+            <input type="text" id="chat-input" placeholder="Diga-me como se sente..." class="flex-1 p-2 rounded-lg border bg-transparent focus:ring-2 focus:ring-red-500 outline-none">
+            <button type="submit" class="bg-red-600 text-white p-2 rounded-lg"><i class="fas fa-paper-plane"></i></button>
+        </form>
+    </div>
+
+    <!-- BARRA DE ACESSIBILIDADE -->
+    <nav class="p-4 glass-card shadow-md flex justify-between items-center sticky top-0 z-40">
+        <div class="flex items-center space-x-2">
+            <i class="fas fa-shield-alt text-red-600 text-2xl"></i>
+            <span class="font-bold text-xl tracking-tight uppercase">ESCUDO ETEC</span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <button onclick="toggleDarkMode()" class="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700" title="Modo Escuro">
+                <i class="fas fa-moon dark:hidden"></i>
+                <i class="fas fa-sun hidden dark:inline"></i>
+            </button>
+            <button onclick="changeFontSize(1)" class="px-2 font-bold">A+</button>
+            <button onclick="changeFontSize(-1)" class="px-2 font-bold">A-</button>
+        </div>
+    </nav>
+
+    <!-- TELA DE LOGIN -->
+    <section id="login-page" class="max-w-md mx-auto mt-20 p-8 glass-card rounded-2xl shadow-xl">
+        <div class="text-center mb-6">
+            <i class="fas fa-user-shield text-5xl text-red-600 mb-4"></i>
+            <h2 class="text-2xl font-bold">Acesso Seguro</h2>
+            <p class="text-sm text-gray-500">Introduza os seus dados para continuar em segurança.</p>
+        </div>
+        <form onsubmit="handleLogin(event)" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1">Nome</label>
+                <input type="text" id="login-name" required class="w-full p-3 rounded-lg border bg-transparent focus:ring-2 focus:ring-red-500" placeholder="Seu nome ou apelido">
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1">Endereço</label>
+                <input type="text" id="login-address" required class="w-full p-3 rounded-lg border bg-transparent focus:ring-2 focus:ring-red-500" placeholder="Cidade/Bairro">
+            </div>
+            <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg transition">
+                ENTRAR AGORA
+            </button>
+        </form>
+    </section>
+
+    <!-- DASHBOARD PRINCIPAL -->
+    <section id="home-page" class="hidden-section max-w-6xl mx-auto p-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10 text-slate-800 dark:text-slate-100">
+            <button onclick="showPage('page-crimes')" class="group p-8 rounded-2xl bg-white dark:bg-gray-800 border-b-4 border-red-500 shadow-lg hover:shadow-2xl transition">
+                <i class="fas fa-bolt text-red-500 text-4xl mb-4 group-hover:scale-110 transition"></i>
+                <h3 class="text-xl font-bold">Crimes Violentos</h3>
+                <p class="text-xs opacity-60 mt-2">Assalto, agressão, ameaça.</p>
+            </button>
+            <button onclick="showPage('page-preconceito')" class="group p-8 rounded-2xl bg-white dark:bg-gray-800 border-b-4 border-indigo-500 shadow-lg hover:shadow-2xl transition">
+                <i class="fas fa-users text-indigo-500 text-4xl mb-4 group-hover:scale-110 transition"></i>
+                <h3 class="text-xl font-bold">Preconceito</h3>
+                <p class="text-xs opacity-60 mt-2">Racismo, bullying, exclusão.</p>
+            </button>
+            <button onclick="showPage('page-mulher')" class="group p-8 rounded-2xl bg-white dark:bg-gray-800 border-b-4 border-purple-500 shadow-lg hover:shadow-2xl transition">
+                <i class="fas fa-heart text-purple-500 text-4xl mb-4 group-hover:scale-110 transition"></i>
+                <h3 class="text-xl font-bold">Apoio à Mulher</h3>
+                <p class="text-xs opacity-60 mt-2">Violência doméstica, assédio.</p>
+            </button>
+        </div>
+
+        <h2 class="text-2xl font-bold mb-6">Notícias do Dia</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div class="glass-card rounded-xl overflow-hidden">
+                <img src="https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=500&q=60" class="w-full h-40 object-cover" alt="Justiça">
+                <div class="p-4">
+                    <h4 class="font-bold">Como funciona o sigilo na denúncia?</h4>
+                    <p class="text-xs mt-2 opacity-70">Entenda os mecanismos que protegem os seus dados hoje...</p>
+                    <a href="https://www.google.com/search?q=sigilo+denuncia+anonima" target="_blank" class="text-red-500 text-sm mt-3 inline-block">Saber mais</a>
+                </div>
+            </div>
+            <div class="glass-card rounded-xl overflow-hidden">
+                <img src="https://images.unsplash.com/photo-1573164574511-73c773193279?auto=format&fit=crop&w=500&q=60" class="w-full h-40 object-cover" alt="Preconceito">
+                <div class="p-4">
+                    <h4 class="font-bold">Ações contra o preconceito nas escolas</h4>
+                    <p class="text-xs mt-2 opacity-70">Novas diretrizes para combater o bullying em 2024...</p>
+                    <a href="https://www.google.com/search?q=combate+ao+preconceito+escolas" target="_blank" class="text-red-500 text-sm mt-3 inline-block">Saber mais</a>
+                </div>
+            </div>
+            <div class="glass-card rounded-xl overflow-hidden">
+                <img src="https://images.unsplash.com/photo-1509099836639-18ba1795216d?auto=format&fit=crop&w=500&q=60" class="w-full h-40 object-cover" alt="Segurança">
+                <div class="p-4">
+                    <h4 class="font-bold">Proteção 24h: Redes de apoio crescem</h4>
+                    <p class="text-xs mt-2 opacity-70">Saiba onde encontrar ajuda presencial na sua cidade...</p>
+                    <a href="https://www.google.com/search?q=redes+de+apoio+violencia+domestica" target="_blank" class="text-red-500 text-sm mt-3 inline-block">Saber mais</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- PÁGINA: CRIMES VIOLENTOS -->
+    <section id="page-crimes" class="hidden-section max-w-3xl mx-auto p-6">
+        <button onclick="showPage('home-page')" class="mb-4 text-red-600"><i class="fas fa-chevron-left"></i> Voltar</button>
+        <div class="glass-card p-8 rounded-2xl border-l-8 border-red-600">
+            <h2 class="text-2xl font-bold mb-4 text-red-600 underline uppercase">BOLETIM DE OCORRÊNCIA: CRIMES VIOLENTOS</h2>
+            <form onsubmit="submitReport(event)" class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="date" required class="p-3 border rounded bg-transparent text-inherit">
+                    <input type="time" required class="p-3 border rounded bg-transparent text-inherit">
+                </div>
+                <input type="text" placeholder="Endereço do ocorrido" required class="w-full p-3 border rounded bg-transparent text-inherit">
+                <textarea placeholder="Relate o que aconteceu. Houve armas? Feridos?" required class="w-full p-3 border rounded bg-transparent h-40 text-inherit"></textarea>
+                <button type="submit" class="w-full bg-red-600 text-white font-bold py-4 rounded-xl shadow-lg">ENVIAR BOLETIM DE OCORRÊNCIA</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- PÁGINA: PRECONCEITO -->
+    <section id="page-preconceito" class="hidden-section max-w-3xl mx-auto p-6">
+        <button onclick="showPage('home-page')" class="mb-4 text-indigo-600"><i class="fas fa-chevron-left"></i> Voltar</button>
+        <div class="glass-card p-8 rounded-2xl border-l-8 border-indigo-600">
+             <h2 class="text-2xl font-bold mb-4 text-indigo-600 underline uppercase">BOLETIM DE OCORRÊNCIA: PRECONCEITO</h2>
+             <form onsubmit="submitReport(event)" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <select required class="p-3 border rounded bg-transparent dark:bg-gray-800 text-inherit">
+                        <option value="">Tipo de Preconceito</option>
+                        <option value="racismo">Racismo / Cor</option>
+                        <option value="lgbt">LGBTfobia</option>
+                        <option value="religioso">Religioso</option>
+                        <option value="origem">Xenofobia / Origem</option>
+                    </select>
+                    <input type="text" placeholder="Local específico (ex: Loja X, Escola Y)" required class="p-3 border rounded bg-transparent text-inherit">
+                </div>
+                <input type="text" placeholder="Identificação do agressor (se souber)" class="w-full p-3 border rounded bg-transparent text-inherit">
+                <textarea placeholder="Descreva o ato discriminatório com o máximo de detalhes..." required class="w-full p-3 border rounded bg-transparent h-40 text-inherit"></textarea>
+                <button type="submit" class="w-full bg-indigo-600 text-white font-bold py-4 rounded-xl shadow-lg">ENVIAR BOLETIM DE OCORRÊNCIA</button>
+             </form>
+        </div>
+    </section>
+
+    <!-- PÁGINA: APOIO À MULHER -->
+    <section id="page-mulher" class="hidden-section max-w-3xl mx-auto p-6">
+        <button onclick="showPage('home-page')" class="mb-4 text-purple-600"><i class="fas fa-chevron-left"></i> Voltar</button>
+        <div class="glass-card p-8 rounded-2xl border-l-8 border-purple-600">
+             <h2 class="text-2xl font-bold mb-4 text-purple-600 underline uppercase">BOLETIM DE OCORRÊNCIA: APOIO À MULHER</h2>
+             <form onsubmit="submitReport(event)" class="space-y-4">
+                <p class="text-red-500 font-bold mb-2 uppercase text-xs italic">A sua segurança vem primeiro. Se estiver em perigo agora, use o botão de saída rápida.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <select required class="p-3 border rounded bg-transparent dark:bg-gray-800 text-inherit">
+                        <option value="">Tipo de Violência</option>
+                        <option value="fisica">Física</option>
+                        <option value="psicologica">Psicológica</option>
+                        <option value="sexual">Sexual</option>
+                        <option value="patrimonial">Patrimonial</option>
+                    </select>
+                    <select required class="p-3 border rounded bg-transparent dark:bg-gray-800 text-inherit">
+                        <option value="">Vínculo com o agressor</option>
+                        <option value="companheiro">Marido / Companheiro</option>
+                        <option value="ex">Ex-parceiro</option>
+                        <option value="familiar">Familiar</option>
+                        <option value="outro">Outro</option>
+                    </select>
+                </div>
+                <div class="flex items-center space-x-4 p-2 bg-gray-100 dark:bg-gray-700/50 rounded">
+                    <span class="text-sm font-bold">Existem crianças no local?</span>
+                    <label class="flex items-center space-x-1">
+                        <input type="radio" name="criancas" value="sim"> <span class="text-sm">Sim</span>
+                    </label>
+                    <label class="flex items-center space-x-1">
+                        <input type="radio" name="criancas" value="nao"> <span class="text-sm">Não</span>
+                    </label>
+                </div>
+                <textarea placeholder="Relate o ocorrido com o máximo de detalhe possível. Se houver ferimentos ou ameaças graves, mencione aqui." required class="w-full p-3 border rounded bg-transparent h-40 text-inherit"></textarea>
+                <button type="submit" class="w-full bg-purple-600 text-white font-bold py-4 rounded-xl shadow-lg">ENVIAR BOLETIM DE OCORRÊNCIA</button>
+             </form>
+        </div>
+    </section>
+
+    <!-- MODAL DE SUCESSO -->
+    <div id="success-modal" class="fixed inset-0 bg-black/60 flex items-center justify-center z- hidden p-4">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl max-w-sm w-full text-center shadow-2xl">
+            <i class="fas fa-check-circle text-green-500 text-5xl mb-4"></i>
+            <h3 class="text-xl font-bold">Relatório Enviado</h3>
+            <p class="text-sm opacity-70 mb-6">O boletim foi encaminhado à delegacia mais próxima. Unidades de patrulhamento foram notificadas.</p>
+            <button onclick="closeModal()" class="w-full bg-green-600 text-white py-2 rounded-lg font-bold">Voltar ao Início</button>
+        </div>
+    </div>
+
+    <script>
+        let currentFontSize = 16;
+        let isChatOpen = false;
+
+        function handleLogin(event) { event.preventDefault(); showPage('home-page'); }
+        function showPage(pageId) {
+            const sections = ['login-page', 'home-page', 'page-crimes', 'page-preconceito', 'page-mulher'];
+            sections.forEach(id => document.getElementById(id).classList.add('hidden-section'));
+            document.getElementById(pageId).classList.remove('hidden-section');
+            window.scrollTo(0, 0);
+        }
+        function quickExit() { window.location.href = "https://www.google.com"; }
+        function toggleDarkMode() { document.body.classList.toggle('dark-mode'); }
+        function changeFontSize(delta) {
+            currentFontSize += delta;
+            document.documentElement.style.fontSize = `${currentFontSize}px`;
+        }
+        function submitReport(event) { event.preventDefault(); document.getElementById('success-modal').classList.remove('hidden'); }
+        function closeModal() { document.getElementById('success-modal').classList.add('hidden'); showPage('home-page'); }
+
+        function toggleChat() {
+            const chat = document.getElementById('chat-window');
+            isChatOpen = !isChatOpen;
+            if (isChatOpen) {
+                chat.classList.remove('hidden');
+                setTimeout(() => chat.classList.remove('opacity-0', 'scale-95'), 10);
+            } else {
+                chat.classList.add('opacity-0', 'scale-95');
+                setTimeout(() => chat.classList.add('hidden'), 300);
+            }
+        }
+
+        function quickChat(text) {
+            document.getElementById('chat-input').value = text;
+            sendMessage(new Event('submit'));
+        }
+
+        function sendMessage(event) {
+            event.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim().toLowerCase();
+            if (!text) return;
+
+            addChatMessage(input.value, 'user');
+            input.value = '';
+
+            setTimeout(() => {
+                let response = "Lamento que esteja a passar por isso. Pode dizer-me mais? Se sentir que está em perigo físico imediato, por favor, escreva 'POLICIA'.";
+                if (text.includes('perigo') || text.includes('medo') || text.includes('emergência')) {
+                    response = "Respire fundo. Está em segurança aqui. Se o agressor estiver por perto, use o botão de SAIR RÁPIDO no canto inferior. Devo indicar-lhe como fazer um Boletim de Ocorrência agora?";
+                } else if (text.includes('policia') || text.includes('ajuda') || text.includes('190')) {
+                    response = "⚠️ ATENÇÃO: Para perigo imediato, ligue para o 190 (Polícia). O nosso portal envia o relatório para a delegacia, mas a chamada telefónica é mais rápida para socorro no local.";
+                } else if (text.includes('b.o.') || text.includes('denúncia') || text.includes('boletim')) {
+                    response = "Para fazer um Boletim de Ocorrência, volte ao menu principal e escolha a categoria que melhor descreve o fato. O anonimato é garantido por lei.";
+                } else if (text.includes('mulher') || text.includes('doméstica') || text.includes('marido')) {
+                    response = "Não está sozinha. Existe o número 180 especializado em apoio à mulher. Quer que eu lhe mostre o formulário de denúncia para violência doméstica?";
+                }
+                addChatMessage(response, 'bot');
+            }, 800);
+        }
+
+        function addChatMessage(message, sender) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = sender === 'user' ? 'chat-bubble-user p-3 max-w-[85%] self-end ml-auto shadow-sm' : 'chat-bubble-bot p-3 max-w-[85%] shadow-sm';
+            div.innerHTML = message;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+    </script>
+</body>
+</html>
